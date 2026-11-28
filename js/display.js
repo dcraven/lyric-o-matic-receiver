@@ -195,7 +195,7 @@ export function createDisplay(doc = document, now = () => performance.now()) {
       } else if (screen === 'plain') {
         const view = $('plain-view'), text = $('plain-text');
         const y = plainOffset(clock.positionMs(), state.song.duration, text.offsetHeight, view.clientHeight);
-        text.style.translate = `0 ${-y}px`;
+        text.style.transform = `translateY(${-y}px)`; // not `translate`: the TV runs Chrome 92
       }
     },
   };
