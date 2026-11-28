@@ -5,34 +5,50 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Lyric-o-matic</title>
   <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
-  <style>
-    html, body { margin: 0; height: 100%; background: #0b0b10; color: #f2f2f2; font-family: system-ui, sans-serif; }
-    body { display: grid; place-items: center; }
-    h1 { font-size: 8vh; letter-spacing: 0.3em; margin: 0; }
-    p { font-size: 3vh; opacity: 0.7; text-align: center; }
-    /* Temporary connection readout for testing the shell; replaced by the idle screen in section 6. */
-    #log { position: fixed; left: 5vw; top: 4vh; font: 1.8vh/1.4 ui-monospace, monospace; opacity: 0.6; }
-    /* Silent keep-awake loop (design D11): full-screen, behind everything; the video is the same colour as the page. */
-    #keepawake { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; }
-    #lost { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; background: rgba(11, 11, 16, 0.85); }
-    #lost[hidden] { display: none; }
-    #lost h2 { font-size: 7vh; margin: 0 0 2vh; }
-    #lost p { font-size: 3.5vh; }
-    #status { position: fixed; left: 5vw; bottom: 4vh; font-size: 2vh; opacity: 0.45; }
-  </style>
+  <link rel="stylesheet" href="css/receiver.css">
 </head>
 <body>
-  <main>
-    <h1>LYRIC-O-MATIC</h1>
-    <p>Receiver placeholder</p>
-  </main>
   <video id="keepawake" playsinline></video>
+
+  <section id="idle" class="screen shown">
+    <div id="background"><div></div><div></div></div>
+    <div class="content centered">
+      <h1>LYRIC-O-MATIC</h1>
+      <p id="idle-message">Ready. Start some music to sing along.</p>
+      <p id="idle-hint">Try “Hey Google, play some music on the Garage Max.”</p>
+      <p id="idle-countdown"></p>
+    </div>
+  </section>
+
+  <section id="synced" class="screen">
+    <div class="content">
+      <div id="lines"></div>
+      <div id="countdown" hidden></div>
+    </div>
+  </section>
+
+  <section id="plain" class="screen">
+    <div class="content">
+      <div id="plain-view"><div id="plain-text"></div></div>
+      <div id="plain-note">Plain lyrics · timing not available</div>
+    </div>
+  </section>
+
+  <section id="card" class="screen">
+    <div class="content centered">
+      <img id="card-art" alt="" hidden>
+      <h2 id="card-title"></h2>
+      <p id="card-artist"></p>
+    </div>
+  </section>
+
+  <div id="song-corner" hidden></div>
+
   <div id="lost" hidden>
     <h2>Lost connection to phone</h2>
     <p>Open Lyric-o-matic on the phone to keep going.<br><span id="lost-countdown"></span></p>
   </div>
-  <div id="log"></div>
-  <div id="status"></div>
+
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

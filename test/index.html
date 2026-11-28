@@ -16,7 +16,8 @@
     import { tests as timingTests } from './timing.test.js';
     import { tests as messageTests } from './messages.test.js';
     import { tests as backstopTests } from './backstop.test.js';
-    const tests = [...timingTests, ...messageTests, ...backstopTests];
+    import { tests as viewTests } from './view.test.js';
+    const tests = [...timingTests, ...messageTests, ...backstopTests, ...viewTests];
     const list = document.getElementById('results');
     let failed = 0;
     for (const { name, fn } of tests) {
