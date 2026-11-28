@@ -1,8 +1,8 @@
 // Draws the screens (idle, karaoke, plain lyrics, title card) from the phone's messages.
 import { LyricsClock, displayStateAt } from './timing.js';
-import { screenFor, contentKey, timedLines, formatCountdown, fitLine, plainOffset } from './view.js';
+import { screenFor, contentKey, timedLines, countdownDots, formatCountdown, fitLine, plainOffset } from './view.js';
 
-const SLIDE_MS = 250;
+const SLIDE_MS = 400;
 const BEFORE = 1, AFTER = 2; // context lines around the current one (design D7)
 
 export function createDisplay(doc = document, now = () => performance.now()) {
@@ -83,10 +83,20 @@ export function createDisplay(doc = document, now = () => performance.now()) {
     while (fit.wrap && rows() > 2 && size > full * 0.4) node.style.fontSize = `${(size *= 0.96)}px`;
   }
 
-  /** Lays out the lines around sung[at]; `slide` animates the ones that were already up. */
+  // Animations use `transform`, which older TV browsers support (unlike `translate` and `scale`).
+  function animate(node, from) {
+    node.animate(
+      [from, { transform: 'none', opacity: getComputedStyle(node).opacity }],
+      { duration: SLIDE_MS, easing: 'ease-in-out' },
+    );
+  }
+
+  /** Lays out the lines around sung[at]; `slide` animates them from where they were. */
   function layout(at, slide) {
     const box = $('lines');
-    const before = new Map([...nodes].filter(([, n]) => n.isConnected).map(([i, n]) => [i, n.getBoundingClientRect()]));
+    const before = new Map([...nodes]
+      .filter(([, n]) => n.isConnected)
+      .map(([i, n]) => [i, { rect: n.getBoundingClientRect(), opacity: getComputedStyle(n).opacity }]));
     const wanted = [];
     for (let i = Math.max(0, at - BEFORE); i <= Math.min(sung.length - 1, at + AFTER); i++) wanted.push(i);
     for (const [i, node] of nodes) if (!wanted.includes(i)) { node.remove(); nodes.delete(i); }
@@ -113,11 +123,13 @@ export function createDisplay(doc = document, now = () => performance.now()) {
     if (!slide) return;
     for (const i of wanted) {
       const node = nodes.get(i), from = before.get(i), to = node.getBoundingClientRect();
-      if (!from) node.animate([{ opacity: 0, translate: '0 4vh' }, {}], { duration: SLIDE_MS, easing: 'ease-out' });
-      else node.animate(
-        [{ translate: `0 ${from.top + from.height / 2 - to.top - to.height / 2}px`, scale: String(Math.min(from.height / to.height, 1.8)) }, {}],
-        { duration: SLIDE_MS, easing: 'ease-out' },
-      );
+      if (!from || !from.rect.height) {
+        animate(node, { opacity: 0, transform: 'translateY(4vh)' });
+        continue;
+      }
+      const dy = from.rect.top + from.rect.height / 2 - to.top - to.height / 2;
+      const scale = Math.min(from.rect.height / to.height, 1.8);
+      animate(node, { opacity: from.opacity, transform: `translateY(${dy}px) scale(${scale})` });
     }
   }
 
@@ -127,26 +139,28 @@ export function createDisplay(doc = document, now = () => performance.now()) {
     let at, mode;
     if (view.mode === 'gap') {
       at = sungAt(view.nextIndex);
-      mode = view.imminent ? 'imminent' : 'gap';
+      mode = 'gap';
     } else if (view.mode === 'end') {
       at = sung.length - 1;
       mode = 'end';
     } else {
       at = view.index < 0 ? 0 : sungAt(view.index);
-      mode = view.index < 0 ? 'imminent' : 'singing';
+      mode = view.index < 0 ? 'waiting' : 'singing';
     }
     if (at !== focus || mode !== shownAs) {
       $('lines').dataset.mode = mode;
-      layout(at, focus !== null && at !== focus);
+      const slide = focus !== null && at !== focus;
+      const gapOver = shownAs === 'gap' && !slide;
+      layout(at, slide);
+      // The line lights up where it is; the lines around it come back gently.
+      if (gapOver) for (const [i, node] of nodes) if (i !== at) animate(node, { opacity: 0 });
       focus = at;
       shownAs = mode;
     }
     const countdown = $('countdown');
     countdown.hidden = mode !== 'gap';
     if (mode === 'gap') {
-      // One dot for each of the last five seconds, with the number while it's further off.
-      const seconds = Math.ceil(view.msUntilNext / 1000);
-      countdown.textContent = seconds > 5 ? `●●●●● ${seconds}` : '●'.repeat(seconds);
+      countdown.textContent = countdownDots(view.msUntilNext);
       countdown.style.top = `${nodes.get(at).offsetTop}px`;
     }
     const fill = nodes.get(at)?.querySelector('.bar div');

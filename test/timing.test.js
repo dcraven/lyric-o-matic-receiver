@@ -92,7 +92,7 @@ test('progress bar is full when the next line starts', () => {
 
 test('long silence after a line becomes a countdown with preview (spec: guitar solo)', () => {
   const s = displayStateAt(song, 14_000);           // "four" at 8s, next at 30s
-  eq(s.mode, 'gap'); eq(s.nextIndex, 4); eq(s.msUntilNext, 16_000); eq(s.imminent, false);
+  eq(s.mode, 'gap'); eq(s.nextIndex, 4); eq(s.msUntilNext, 16_000);
 });
 
 test('the line stays highlighted for its first 5 s before a long silence', () => {
@@ -100,9 +100,9 @@ test('the line stays highlighted for its first 5 s before a long silence', () =>
   eq(s.mode, 'line'); eq(s.index, 3);
 });
 
-test('countdown turns imminent shortly before the next line', () => {
-  const s = displayStateAt(song, 29_000);
-  eq(s.mode, 'gap'); eq(s.imminent, true);
+test('the countdown lasts until the next line starts', () => {
+  const s = displayStateAt(song, 29_999);
+  eq(s.mode, 'gap'); eq(s.msUntilNext, 1);
   eq(displayStateAt(song, 30_000).index, 4);
 });
 

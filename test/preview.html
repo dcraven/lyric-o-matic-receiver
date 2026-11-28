@@ -6,7 +6,7 @@
 <!--
   The receiver's screens with made-up songs, for looking at the layout without a TV.
   Serve receiver/ (python3 -m http.server) and open test/preview.html#line. Views: idle, nospeakers,
-  line, long, gap, plain, card.
+  line, long, gap, gapend, plain, card.
 -->
 <script type="module">
   const view = location.hash.slice(1) || 'line';
@@ -27,7 +27,7 @@
   if (view === 'long') words[2] = 'A very long line of seventy characters that has to wrap onto a new row';
   if (view === 'long') words[3] = words[2];
   const lines = words.map((text, i) => ({ t: 4000 + i * 4000, text }));
-  if (view === 'gap') lines.slice(3).forEach((l) => { l.t += 20_000; });
+  if (view.startsWith('gap')) lines.slice(3).forEach((l) => { l.t += 20_000; });
   const lyrics = view === 'plain' ? { type: 'plain', text: Array(6).fill(words.join('\n')).join('\n\n') }
     : view === 'card' ? { type: 'none' } : { type: 'synced', lines };
   if (view === 'idle' || view === 'nospeakers') {
@@ -36,7 +36,7 @@
   } else {
     display.state({
       mode: 'lyrics', song: { title: 'A Made-up Song', artist: 'Nobody in Particular', duration: 200 }, lyrics,
-      positionMs: view === 'gap' ? 18_000 : view === 'plain' ? 90_000 : 13_000, playing: false,
+      positionMs: view === 'gap' ? 18_000 : view === 'gapend' ? 34_800 : view === 'plain' ? 90_000 : 13_000, playing: false,
     });
   }
   const draw = () => { display.frame(); requestAnimationFrame(draw); };

@@ -5,7 +5,6 @@
 // leadMs:  how early each line lights up so people can read before singing (default 400).
 
 export const GAP_MS = 5000;        // silences longer than this get a countdown (spec: "Count down during instrumental gaps")
-export const IMMINENT_MS = 1500;   // within this of the next line, the countdown gives way to the line itself
 
 /**
  * Keeps the song position moving between updates from the phone: counts forward while playing,
@@ -59,7 +58,7 @@ const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 /**
  * What the display should show at positionMs:
  *  { mode: 'line', index, progress }                 highlight lines[index]; progress 0..1 until the next line
- *  { mode: 'gap', nextIndex, msUntilNext, imminent } countdown + preview of lines[nextIndex]
+ *  { mode: 'gap', nextIndex, msUntilNext }          countdown + preview of lines[nextIndex]
  *  { mode: 'end' }                                   the last sung line has had its time
  * index -1 in 'line' mode means "nothing highlighted yet" (short intro).
  */
@@ -69,7 +68,7 @@ export function displayStateAt(lines, positionMs, opts = {}) {
   const nextIndex = nextSungIndex(lines, index + 1);
   const gap = (from) => {
     const msUntilNext = lines[nextIndex].timeMs - t;
-    return { mode: 'gap', nextIndex, msUntilNext, imminent: msUntilNext <= IMMINENT_MS, from };
+    return { mode: 'gap', nextIndex, msUntilNext, from };
   };
 
   // Intro: count down if the first line is more than GAP_MS into the song

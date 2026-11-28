@@ -1,5 +1,5 @@
 // Tests for js/view.js. Run in Node (`node receiver/test/run-node.mjs`) or open test/index.html in a browser.
-import { screenFor, contentKey, timedLines, formatCountdown, fitLine, plainOffset } from '../js/view.js';
+import { screenFor, contentKey, timedLines, countdownDots, formatCountdown, fitLine, plainOffset } from '../js/view.js';
 import { lineIndexAt } from '../js/timing.js';
 
 export const tests = [];
@@ -31,6 +31,13 @@ test('a refresh keeps the same content; a new song or lyrics arriving do not', (
 test('lines as the phone sends them can be timed', () => {
   const lines = timedLines({ type: 'synced', lines: [{ t: 1000, text: 'a' }, { t: 5000, text: 'b' }] });
   eq(lineIndexAt(lines, 6000), 1);
+});
+
+test('gap dots count down to one', () => {
+  eq(countdownDots(17_200), '●●●●● 18');
+  eq(countdownDots(5_000), '●●●●●');
+  eq(countdownDots(1_400), '●●');
+  eq(countdownDots(200), '●');
 });
 
 test('countdown is minutes and seconds', () => {

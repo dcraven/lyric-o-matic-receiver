@@ -22,6 +22,12 @@ export function timedLines(lyrics) {
   return (lyrics?.lines ?? []).map(({ t, text }) => ({ timeMs: t, text }));
 }
 
+/** The gap countdown: one dot for each of the last five seconds, with the number while it's further off. */
+export function countdownDots(msUntilNext) {
+  const seconds = Math.max(1, Math.ceil(msUntilNext / 1000));
+  return seconds > 5 ? `●●●●● ${seconds}` : '●'.repeat(seconds);
+}
+
 /** "29:05", or "1:02:00" past an hour. */
 export function formatCountdown(seconds) {
   const s = Math.max(0, Math.ceil(seconds));

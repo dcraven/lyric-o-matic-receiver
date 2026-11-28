@@ -45,11 +45,11 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); c
 .line .bar { display: none; height: 1.2vh; margin: 1vh auto 0; width: 50%; border-radius: 1vh; background: rgba(255, 255, 255, 0.18); overflow: hidden; }
 .line .bar div { height: 100%; width: 0; background: var(--accent); }
 .line.current .bar { display: block; }
-/* Waiting for the line: a preview during a gap, then ready just before it starts. */
+/* Waiting for the line: a preview during a gap, or the first line of a song with a short intro. */
 #lines[data-mode="gap"] .current { opacity: 0.65; }
 #lines[data-mode="gap"] .previous, #lines[data-mode="gap"] .upcoming { display: none; }
-#lines[data-mode="gap"] .bar, #lines[data-mode="imminent"] .bar { visibility: hidden; }
-#lines[data-mode="imminent"] .current { opacity: 0.8; }
+#lines[data-mode="gap"] .bar, #lines[data-mode="waiting"] .bar { visibility: hidden; }
+#lines[data-mode="waiting"] .current { opacity: 0.8; }
 #lines[data-mode="end"] .line { opacity: var(--previous-opacity); }
 #lines[data-mode="end"] .bar { visibility: hidden; }
 #countdown { position: absolute; left: 0; right: 0; transform: translateY(calc(-100% - 3vh)); text-align: center; font-size: 6vh; color: var(--accent); }

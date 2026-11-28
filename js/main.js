@@ -66,6 +66,8 @@ if (onCastDevice) {
   for (const type of [T.READY, T.SENDER_CONNECTED, T.SENDER_DISCONNECTED, T.SHUTDOWN, T.ERROR, T.STANDBY_CHANGED, T.VISIBILITY_CHANGED]) {
     context.addEventListener(type, (e) => logEvent(type, e.senderId ?? '', e.reason ?? '', e.userAgent ?? ''));
   }
+  // The TV's browser version, for telling what it supports. Repeated so a log that joins late sees it.
+  context.addEventListener(T.SENDER_CONNECTED, () => logEvent('browser', navigator.userAgent));
   context.addCustomMessageListener(NAMESPACE, (event) => {
     const result = router.receive(event.data);
     if (!result.ok) console.warn('Ignored message from', event.senderId, result.error);
