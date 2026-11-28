@@ -37,13 +37,24 @@ export function formatCountdown(seconds) {
 }
 
 /**
- * Size of the current line (spec: "Fit long lines without clipping"). naturalWidth is its width on one
- * row at full size. Shrinks by up to 25%; beyond that it stays at the smallest size and wraps.
+ * The rows and font size a line has as the current line (spec: "Fit long lines without clipping").
+ * measure(text) is the width on one row at full size. A line shrinks by up to 25% to stay on one row;
+ * beyond that it splits into the two most even rows, shrinking further only if those still don't fit.
+ * The line keeps these rows in every position, so it never re-flows while it moves.
  */
-export function fitLine(naturalWidth, availableWidth, fullSize, minSize = fullSize * 0.75) {
-  if (naturalWidth <= availableWidth) return { size: fullSize, wrap: false };
-  const size = fullSize * (availableWidth / naturalWidth);
-  return size >= minSize ? { size, wrap: false } : { size: minSize, wrap: true };
+export function fitRows(text, measure, availableWidth, fullSize, minSize = fullSize * 0.75) {
+  const fitting = (rows) => fullSize * Math.min(1, availableWidth / Math.max(...rows.map(measure)));
+  const one = fitting([text]);
+  if (one >= minSize) return { rows: [text], size: one };
+  const words = text.trim().split(/\s+/);
+  let best = null;
+  for (let i = 1; i < words.length; i++) {
+    const rows = [words.slice(0, i).join(' '), words.slice(i).join(' ')];
+    const width = Math.max(...rows.map(measure));
+    if (!best || width < best.width) best = { rows, width };
+  }
+  if (!best) return { rows: [text], size: one }; // one enormous word
+  return { rows: best.rows, size: Math.min(minSize, fitting(best.rows)) };
 }
 
 /** Pixels to scroll plain lyrics up: still for the first and last tenth of the song, steady in between. */

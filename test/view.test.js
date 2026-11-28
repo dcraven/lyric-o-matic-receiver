@@ -1,5 +1,5 @@
 // Tests for js/view.js. Run in Node (`node receiver/test/run-node.mjs`) or open test/index.html in a browser.
-import { screenFor, contentKey, timedLines, countdownDots, formatCountdown, fitLine, plainOffset } from '../js/view.js';
+import { screenFor, contentKey, timedLines, countdownDots, formatCountdown, fitRows, plainOffset } from '../js/view.js';
 import { lineIndexAt } from '../js/timing.js';
 
 export const tests = [];
@@ -47,10 +47,21 @@ test('countdown is minutes and seconds', () => {
   eq(formatCountdown(3720), '1:02:00');
 });
 
-test('a long line shrinks by up to 25% and then wraps (spec: very long line)', () => {
-  eq(fitLine(900, 1000, 120), { size: 120, wrap: false });
-  eq(fitLine(1200, 1000, 120), { size: 100, wrap: false });
-  eq(fitLine(3000, 1000, 120), { size: 90, wrap: true });
+// 10 px per character at the full size of 80.
+const measure = (text) => text.length * 10;
+
+test('a line that fits, or nearly does, stays on one row', () => {
+  eq(fitRows('abcde fghij', measure, 200, 80), { rows: ['abcde fghij'], size: 80 });
+  eq(fitRows('abcde fghij', measure, 88, 80), { rows: ['abcde fghij'], size: 64 });
+});
+
+test('a longer line splits into two even rows (spec: very long line)', () => {
+  eq(fitRows('aaaa bbbb cccc dddd', measure, 100, 80), { rows: ['aaaa bbbb', 'cccc dddd'], size: 60 });
+});
+
+test('rows that still do not fit shrink further rather than clip', () => {
+  eq(fitRows('aaaaaaaaaa bbbbbbbbbb', measure, 50, 80), { rows: ['aaaaaaaaaa', 'bbbbbbbbbb'], size: 40 });
+  eq(fitRows('aaaaaaaaaa', measure, 50, 80), { rows: ['aaaaaaaaaa'], size: 40 });
 });
 
 test('plain lyrics scroll over the song', () => {

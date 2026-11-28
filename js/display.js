@@ -1,6 +1,6 @@
 // Draws the screens (idle, karaoke, plain lyrics, title card) from the phone's messages.
 import { LyricsClock, displayStateAt } from './timing.js';
-import { screenFor, contentKey, timedLines, countdownDots, formatCountdown, fitLine, plainOffset } from './view.js';
+import { screenFor, contentKey, timedLines, countdownDots, formatCountdown, fitRows, plainOffset } from './view.js';
 
 const SLIDE_MS = 400;
 const BEFORE = 1, AFTER = 2; // context lines around the current one (design D7)
@@ -50,43 +50,52 @@ export function createDisplay(doc = document, now = () => performance.now()) {
     if (screen === 'plain') $('plain-text').textContent = state.lyrics.text;
   }
 
-  function lineNode(i) {
+  /** Font sizes from the CSS variables, in pixels, and a way to measure a row of the current line. */
+  function measuring() {
+    const probe = doc.createElement('div');
+    probe.className = 'probe';
+    $('lines').append(probe);
+    const px = (name) => {
+      probe.style.fontSize = `var(${name})`;
+      return parseFloat(getComputedStyle(probe).fontSize);
+    };
+    const context = px('--context-size');
+    const full = px('--current-size');
+    const width = (text) => {
+      probe.textContent = text;
+      return probe.offsetWidth;
+    };
+    return { full, context, width, done: () => probe.remove() };
+  }
+
+  /** A line's element. Its rows are decided here, once, so they never change while it moves. */
+  function lineNode(i, sizes) {
     let node = nodes.get(i);
     if (!node) {
       node = doc.createElement('div');
-      const text = doc.createElement('span');
-      text.className = 'text';
-      text.textContent = sung[i].text;
+      const fit = fitRows(sung[i].text, sizes.width, $('lines').clientWidth, sizes.full);
+      for (const text of fit.rows) {
+        const row = doc.createElement('div');
+        row.className = 'row';
+        row.textContent = text;
+        node.append(row);
+      }
       const bar = doc.createElement('div');
       bar.className = 'bar';
       bar.append(doc.createElement('div'));
-      node.append(text, bar);
+      node.append(bar);
+      node.style.fontSize = `${fit.size}px`;
+      // Other lines are the same element scaled down to the context size.
+      node.dataset.contextScale = String(Math.min(1, sizes.context / fit.size));
       nodes.set(i, node);
     }
     return node;
   }
 
-  function sizeCurrent(node) {
-    const box = $('lines');
-    const text = node.firstChild;
-    node.style.fontSize = '';
-    const full = parseFloat(getComputedStyle(node).fontSize);
-    text.style.whiteSpace = 'nowrap';
-    text.style.maxWidth = 'none'; // or the width measured is capped at the box
-    const fit = fitLine(text.offsetWidth, box.clientWidth, full);
-    text.style.maxWidth = '';
-    text.style.whiteSpace = fit.wrap ? '' : 'nowrap';
-    node.style.fontSize = `${fit.size}px`;
-    // Two rows at most: a line too long even for that shrinks further rather than taking a third.
-    let size = fit.size;
-    const rows = () => Math.round(text.offsetHeight / parseFloat(getComputedStyle(node).lineHeight));
-    while (fit.wrap && rows() > 2 && size > full * 0.4) node.style.fontSize = `${(size *= 0.96)}px`;
-  }
-
   // Animations use `transform`, which older TV browsers support (unlike `translate` and `scale`).
   function animate(node, from) {
     node.animate(
-      [from, { transform: 'none', opacity: getComputedStyle(node).opacity }],
+      [from, { transform: node.style.transform, opacity: getComputedStyle(node).opacity }],
       { duration: SLIDE_MS, easing: 'ease-in-out' },
     );
   }
@@ -100,36 +109,40 @@ export function createDisplay(doc = document, now = () => performance.now()) {
     const wanted = [];
     for (let i = Math.max(0, at - BEFORE); i <= Math.min(sung.length - 1, at + AFTER); i++) wanted.push(i);
     for (const [i, node] of nodes) if (!wanted.includes(i)) { node.remove(); nodes.delete(i); }
+    const sizes = measuring();
+    const scales = new Map();
     for (const i of wanted) {
-      const node = lineNode(i);
+      const node = lineNode(i, sizes);
       node.className = `line ${i === at ? 'current' : i < at ? 'previous' : 'upcoming'}`;
-      node.style.fontSize = '';
       node.style.visibility = '';
+      scales.set(i, i === at ? 1 : Number(node.dataset.contextScale));
+      node.style.transform = `scale(${scales.get(i)})`;
       if (!node.isConnected) box.append(node);
-      if (i === at) sizeCurrent(node);
     }
+    sizes.done();
+    const height = (i) => nodes.get(i).offsetHeight * scales.get(i);
     const gap = box.clientHeight * 0.025;
-    const current = nodes.get(at);
-    const previous = nodes.get(at - 1);
+    const barSpace = box.clientHeight * 0.025;
     // The current line sits just above the middle, lower if the line before it needs the room.
-    let top = Math.max(box.clientHeight * 0.42 - current.offsetHeight / 2, previous ? previous.offsetHeight + gap : 0);
-    if (previous) previous.style.top = `${top - gap - previous.offsetHeight}px`;
+    const above = nodes.has(at - 1) && height(at - 1) ? height(at - 1) + gap : 0;
+    let top = Math.max(box.clientHeight * 0.42 - height(at) / 2, above);
+    if (nodes.has(at - 1)) nodes.get(at - 1).style.top = `${top - above}px`;
     for (let i = at; i <= wanted.at(-1); i++) {
       const node = nodes.get(i);
       node.style.top = `${top}px`;
-      if (top + node.offsetHeight > box.clientHeight && i !== at) node.style.visibility = 'hidden';
-      top += node.offsetHeight + gap;
+      if (top + height(i) > box.clientHeight && i !== at) node.style.visibility = 'hidden';
+      top += height(i) + gap + (i === at ? barSpace : 0);
     }
     if (!slide) return;
     for (const i of wanted) {
-      const node = nodes.get(i), from = before.get(i), to = node.getBoundingClientRect();
+      const node = nodes.get(i), from = before.get(i), scale = scales.get(i);
       if (!from || !from.rect.height) {
-        animate(node, { opacity: 0, transform: 'translateY(4vh)' });
+        animate(node, { opacity: 0, transform: `translateY(4vh) scale(${scale})` });
         continue;
       }
-      const dy = from.rect.top + from.rect.height / 2 - to.top - to.height / 2;
-      const scale = Math.min(from.rect.height / to.height, 1.8);
-      animate(node, { opacity: from.opacity, transform: `translateY(${dy}px) scale(${scale})` });
+      // Lines are anchored at their top centre, so moving and scaling is all it takes.
+      const dy = from.rect.top - node.getBoundingClientRect().top;
+      animate(node, { opacity: from.opacity, transform: `translateY(${dy}px) scale(${from.rect.height / node.offsetHeight})` });
     }
   }
 
@@ -153,7 +166,7 @@ export function createDisplay(doc = document, now = () => performance.now()) {
       const gapOver = shownAs === 'gap' && !slide;
       layout(at, slide);
       // The line lights up where it is; the lines around it come back gently.
-      if (gapOver) for (const [i, node] of nodes) if (i !== at) animate(node, { opacity: 0 });
+      if (gapOver) for (const [i, node] of nodes) if (i !== at) animate(node, { opacity: 0, transform: node.style.transform });
       focus = at;
       shownAs = mode;
     }
