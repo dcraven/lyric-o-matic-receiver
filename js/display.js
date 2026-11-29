@@ -4,6 +4,7 @@ import { screenFor, contentKey, timedLines, countdownDots, formatCountdown, fitR
 import { accentFromArt, DEFAULT_ACCENT } from './accent.js';
 
 const SLIDE_MS = 400;
+const THEME_FADE_MS = 1100; // a little over --theme-fade
 const BEFORE = 1, AFTER = 2; // context lines around the current one (design D7)
 
 export function createDisplay(doc = document, now = () => performance.now()) {
@@ -13,6 +14,7 @@ export function createDisplay(doc = document, now = () => performance.now()) {
   let settings = { nudgeMs: 0, leadMs: 400 };
   let state = null, key = null, screen = 'idle';
   let idleEndsAt = null;
+  let themingTimer;
   let lines = [], sung = [], nodes = new Map(), focus = null, shownAs = '';
 
   function showScreen(name) {
@@ -104,17 +106,22 @@ export function createDisplay(doc = document, now = () => performance.now()) {
   // Animations use `transform`, which older TV browsers support (unlike `translate` and `scale`).
   function animate(node, from) {
     node.animate(
-      [from, { transform: node.style.transform, opacity: getComputedStyle(node).opacity }],
+      [from, { transform: node.style.transform, opacity: getComputedStyle(node).opacity, textShadow: getComputedStyle(node).textShadow }],
       { duration: SLIDE_MS, easing: 'ease-in-out' },
     );
   }
 
-  /** Lays out the lines around sung[at]; `slide` animates them from where they were. */
-  function layout(at, slide) {
+  /** Lays out the lines around sung[at], animating them from how they looked before. */
+  function layout(at, mode) {
     const box = $('lines');
     const before = new Map([...nodes]
       .filter(([, n]) => n.isConnected)
-      .map(([i, n]) => [i, { rect: n.getBoundingClientRect(), opacity: getComputedStyle(n).opacity }]));
+      .map(([i, n]) => {
+        const style = getComputedStyle(n);
+        return [i, { rect: n.getBoundingClientRect(), opacity: style.opacity, textShadow: style.textShadow }];
+      }));
+    box.dataset.mode = mode; // only now, so `before` has the old look
+    const slide = focus !== null && at !== focus;
     const wanted = [];
     for (let i = Math.max(0, at - BEFORE); i <= Math.min(sung.length - 1, at + AFTER); i++) wanted.push(i);
     for (const [i, node] of nodes) if (!wanted.includes(i)) { node.remove(); nodes.delete(i); }
@@ -142,16 +149,21 @@ export function createDisplay(doc = document, now = () => performance.now()) {
       if (top + height(i) > box.clientHeight && i !== at) node.style.visibility = 'hidden';
       top += height(i) + gap + (i === at ? barSpace : 0);
     }
-    if (!slide) return;
+    if (focus === null) return; // nothing to animate from on a new screen
     for (const i of wanted) {
       const node = nodes.get(i), from = before.get(i), scale = scales.get(i);
       if (!from || !from.rect.height) {
-        animate(node, { opacity: 0, transform: `translateY(4vh) scale(${scale})` });
+        // New, or hidden during a gap. It rises into place on a line change, and just fades in otherwise.
+        animate(node, { opacity: 0, transform: `${slide ? 'translateY(4vh) ' : ''}scale(${scale})` });
+        continue;
+      }
+      if (!slide) { // the same line in a new mode: it lights up or dims where it is
+        animate(node, { opacity: from.opacity, textShadow: from.textShadow, transform: node.style.transform });
         continue;
       }
       // Lines are anchored at their top centre, so moving and scaling is all it takes.
       const dy = from.rect.top - node.getBoundingClientRect().top;
-      animate(node, { opacity: from.opacity, transform: `translateY(${dy}px) scale(${from.rect.height / node.offsetHeight})` });
+      animate(node, { opacity: from.opacity, textShadow: from.textShadow, transform: `translateY(${dy}px) scale(${from.rect.height / node.offsetHeight})` });
     }
   }
 
@@ -170,12 +182,7 @@ export function createDisplay(doc = document, now = () => performance.now()) {
       mode = view.index < 0 ? 'waiting' : 'singing';
     }
     if (at !== focus || mode !== shownAs) {
-      $('lines').dataset.mode = mode;
-      const slide = focus !== null && at !== focus;
-      const gapOver = shownAs === 'gap' && !slide;
-      layout(at, slide);
-      // The line lights up where it is; the lines around it come back gently.
-      if (gapOver) for (const [i, node] of nodes) if (i !== at) animate(node, { opacity: 0, transform: node.style.transform });
+      layout(at, mode);
       focus = at;
       shownAs = mode;
     }
@@ -201,7 +208,13 @@ export function createDisplay(doc = document, now = () => performance.now()) {
       if (next !== key) { key = next; rebuild(); }
     },
     settings(msg) {
-      if (msg.theme === 'day' || msg.theme === 'night') doc.documentElement.dataset.theme = msg.theme;
+      const root = doc.documentElement;
+      if ((msg.theme === 'day' || msg.theme === 'night') && msg.theme !== root.dataset.theme) {
+        root.classList.add('theming');
+        clearTimeout(themingTimer);
+        themingTimer = setTimeout(() => root.classList.remove('theming'), THEME_FADE_MS);
+        root.dataset.theme = msg.theme;
+      }
       for (const name of ['nudgeMs', 'leadMs']) if (Number.isFinite(msg[name])) settings[name] = msg[name];
     },
     heartbeat(msg) {

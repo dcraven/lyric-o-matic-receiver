@@ -65,7 +65,9 @@ body { transition: color var(--theme-fade); }
 #song-corner { position: fixed; left: var(--margin-x); right: var(--margin-x); top: var(--margin-y); font-size: var(--corner-size); line-height: 1.3; opacity: 0.6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #song-corner[hidden] { display: none; }
 #lines { position: absolute; left: 0; right: 0; top: 7vh; bottom: 0; }
-.line { position: absolute; left: 0; right: 0; transform-origin: 50% 0; text-align: center; line-height: 1.15; opacity: var(--context-opacity); transition: opacity var(--theme-fade), text-shadow var(--theme-fade); }
+.line { position: absolute; left: 0; right: 0; transform-origin: 50% 0; text-align: center; line-height: 1.15; opacity: var(--context-opacity); }
+/* Only while the theme changes: at any other time this would fight the line animations (display.js). */
+:root.theming .line { transition: opacity var(--theme-fade), text-shadow var(--theme-fade); }
 .line.previous { opacity: var(--previous-opacity); }
 .line.current { font-weight: 700; opacity: 1; text-shadow: 0 0 1vh transparent, 0 0 3vh transparent; }
 :root[data-theme="night"] .line.current { text-shadow: 0 0 1vh var(--glow), 0 0 3vh var(--glow); }
