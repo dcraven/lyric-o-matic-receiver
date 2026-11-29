@@ -6,10 +6,11 @@
 <!--
   The receiver's screens with made-up songs, for looking at the layout without a TV.
   Serve receiver/ (python3 -m http.server) and open test/preview.html#line. Views: idle, nospeakers,
-  line, long, gap, gapend, plain, card.
+  line, long, gap, gapend, plain, card. Add -night for the Night theme (line-night); the made-up artwork
+  is orange, and -noart leaves it out.
 -->
 <script type="module">
-  const view = location.hash.slice(1) || 'line';
+  const [view, ...options] = (location.hash.slice(1) || 'line').split('-');
   const page = new DOMParser().parseFromString(await (await fetch('../index.html')).text(), 'text/html');
   page.querySelectorAll('script').forEach((s) => s.remove());
   const css = document.createElement('link');
@@ -21,6 +22,17 @@
   const { startBackground } = await import('../js/idle.js');
   const display = createDisplay();
   startBackground(document.getElementById('background'));
+
+  if (options.includes('night')) display.settings({ theme: 'night' });
+  const art = document.createElement('canvas');
+  art.width = art.height = 200;
+  const paint = art.getContext('2d');
+  paint.fillStyle = '#334';
+  paint.fillRect(0, 0, 200, 200);
+  paint.fillStyle = '#f07814';
+  paint.arc(100, 100, 70, 0, 7);
+  paint.fill();
+  const artUrl = options.includes('noart') ? undefined : art.toDataURL();
 
   const words = ['The first line of a made-up song', 'Here comes the second one', 'This is the line being sung',
     'And the one that follows it', 'Then another after that'];
@@ -35,7 +47,7 @@
     display.heartbeat({ idleRemainingSec: 1745 });
   } else {
     display.state({
-      mode: 'lyrics', song: { title: 'A Made-up Song', artist: 'Nobody in Particular', duration: 200 }, lyrics,
+      mode: 'lyrics', song: { title: 'A Made-up Song', artist: 'Nobody in Particular', duration: 200, artUrl }, lyrics,
       positionMs: view === 'gap' ? 18_000 : view === 'gapend' ? 34_800 : view === 'plain' ? 90_000 : 13_000, playing: false,
     });
   }

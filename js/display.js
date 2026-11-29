@@ -1,6 +1,7 @@
 // Draws the screens (idle, karaoke, plain lyrics, title card) from the phone's messages.
 import { LyricsClock, displayStateAt } from './timing.js';
 import { screenFor, contentKey, timedLines, countdownDots, formatCountdown, fitRows, plainOffset } from './view.js';
+import { accentFromArt, DEFAULT_ACCENT } from './accent.js';
 
 const SLIDE_MS = 400;
 const BEFORE = 1, AFTER = 2; // context lines around the current one (design D7)
@@ -16,13 +17,21 @@ export function createDisplay(doc = document, now = () => performance.now()) {
 
   function showScreen(name) {
     screen = name;
+    $('art').classList.toggle('shown', name !== 'idle');
     for (const [n, el] of Object.entries(screens)) el.classList.toggle('shown', n === name);
     $('song-corner').hidden = name === 'idle' || name === 'card';
   }
 
+  /** The artwork on the card and behind the lyrics, and the accent colour taken from it. */
   function setArt(url) {
     const img = $('card-art');
     if (img.dataset.url === (url ?? '')) return;
+    $('art-picture').style.backgroundImage = url ? `url(${JSON.stringify(url)})` : 'none';
+    const setAccent = (colour) => doc.documentElement.style.setProperty('--accent', colour);
+    setAccent(DEFAULT_ACCENT);
+    accentFromArt(url, doc).then((colour) => {
+      if (img.dataset.url === (url ?? '')) setAccent(colour); // unless the song has changed meanwhile
+    });
     img.dataset.url = url ?? '';
     img.hidden = true;
     img.onload = () => { img.hidden = false; };
@@ -192,6 +201,7 @@ export function createDisplay(doc = document, now = () => performance.now()) {
       if (next !== key) { key = next; rebuild(); }
     },
     settings(msg) {
+      if (msg.theme === 'day' || msg.theme === 'night') doc.documentElement.dataset.theme = msg.theme;
       for (const name of ['nudgeMs', 'leadMs']) if (Number.isFinite(msg[name])) settings[name] = msg[name];
     },
     heartbeat(msg) {

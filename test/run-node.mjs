@@ -3,8 +3,9 @@ import { tests as timingTests } from './timing.test.js';
 import { tests as messageTests } from './messages.test.js';
 import { tests as backstopTests } from './backstop.test.js';
 import { tests as viewTests } from './view.test.js';
+import { tests as accentTests } from './accent.test.js';
 
-const tests = [...timingTests, ...messageTests, ...backstopTests, ...viewTests];
+const tests = [...timingTests, ...messageTests, ...backstopTests, ...viewTests, ...accentTests];
 
 let failed = 0;
 for (const { name, fn } of tests) {
